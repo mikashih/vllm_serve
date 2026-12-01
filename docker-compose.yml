@@ -92,3 +92,47 @@ services:
       timeout: 5s
       retries: 5
       start_period: 300s
+
+  reranker:
+    image: ${VLLM_IMAGE}
+    container_name: reranker
+    restart: unless-stopped
+    ipc: host
+    ports:
+      - "127.0.0.1:8002:8002"
+    environment:
+      HF_TOKEN: ${HF_TOKEN}
+      HUGGING_FACE_HUB_TOKEN: ${HF_TOKEN}
+      VLLM_API_KEY: ${VLLM_API_KEY}
+    volumes:
+      - ${HF_CACHE_DIR:-/srv/models/hf}:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    command:
+      - --model
+      - ${RERANKER_MODEL}
+      - --served-model-name
+      - ${RERANKER_MODEL}
+      - --runner
+      - pooling
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8002"
+      - --max-model-len
+      - "${RERANKER_MAX_MODEL_LEN}"
+      - --gpu-memory-utilization
+      - "${RERANKER_GPU_MEM_UTIL}"
+      - --dtype
+      - ${RERANKER_DTYPE}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8002/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 300s
